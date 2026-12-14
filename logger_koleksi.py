@@ -31,7 +31,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 # Urutan selang-seling: H01, W01, M01, H02, ...
 SESSIONS = [f"{kelas}0{nomor}" for nomor in range(1, 7) for kelas in "HWM"]
 LABELS = {"H": "HEALTHY", "W": "WATCH", "M": "MAINTENANCE"}
-BEBAN = {"H": "TANPA koin", "W": "1 koin", "M": "2-3 koin (jumlahnya selalu sama)"}
+BEBAN = {"H": "TANPA koin", "W": "1 koin kecil di ujung bilah", "M": "1 koin kecil + 1 koin sedang di ujung bilah"}
 
 ROWS_PER_SESSION = 30     # sekitar 1 menit; notebook membuang 5 detik pertama
 MIN_RMS = 0.015           # di bawah ini motor dianggap tidak berputar (motor mati ~0.003 g)

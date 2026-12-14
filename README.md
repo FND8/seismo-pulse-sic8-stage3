@@ -9,8 +9,8 @@ MPU6050 -> ESP32 (12 fitur) -> MQTT -> dashboard.py (model) -> MQTT -> ESP32 (LE
 | Status | Kondisi | Respons alat |
 |---|---|---|
 | HEALTHY | Baling-baling tanpa beban | LED hijau |
-| WATCH | Koin kecil pada bilah | LED merah berkedip |
-| MAINTENANCE | Koin sedang pada bilah | LED merah, buzzer, status terkunci |
+| WATCH | 1 koin kecil di ujung bilah | LED merah berkedip |
+| MAINTENANCE | 1 koin kecil + 1 koin sedang di ujung bilah | LED merah, buzzer, status terkunci |
 
 ## Menjalankan dashboard
 
