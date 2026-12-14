@@ -1,53 +1,95 @@
-﻿# SeismoPulse Dashboard (Compact)
+# SeismoPulse
 
-Versi ringkas dashboard **SeismoPulse** yang menyatukan seluruh logika dashboard (MQTT, inferensi ML, koleksi data, simulasi, dan Asisten Analisis AI Gemini) ke dalam satu file [`dashboard.py`](dashboard.py).
+Deteksi dini ketidakseimbangan pada motor DC berbaling-baling. ESP32 membaca getaran dengan MPU6050, laptop memprediksi kondisinya dengan Random Forest, lalu status dikirim balik ke ESP32.
 
-## Menjalankan Secara Lokal
+```
+MPU6050 -> ESP32 (12 fitur) -> MQTT -> dashboard.py (model) -> MQTT -> ESP32 (LED, buzzer, LCD)
+```
 
-1. Buat virtual environment & pasang dependensi:
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\pip install -r requirements.txt
-   ```
-2. Salin `.env.example` menjadi `.env`, lalu isi `GEMINI_API_KEY` dan `MQTT_TOPIC_PREFIX`:
-   ```env
-   GEMINI_API_KEY="api-key-gemini-anda"
-   MQTT_TOPIC_PREFIX="sic8/samsul/predictive"
-   ```
-3. Jalankan dashboard:
-   ```powershell
-   .\.venv\Scripts\streamlit.exe run dashboard.py
-   ```
+| Status | Kondisi | Respons alat |
+|---|---|---|
+| HEALTHY | Baling-baling tanpa beban | LED hijau |
+| WATCH | Koin kecil pada bilah | LED merah berkedip |
+| MAINTENANCE | Koin sedang pada bilah | LED merah, buzzer, status terkunci |
 
-## Struktur repositori
+## Menjalankan dashboard
+
+Butuh Python 3.12 atau lebih baru. Perintah untuk Windows PowerShell, dijalankan dari folder repo.
+
+```powershell
+python -m venv .venv
+```
+
+```powershell
+.\.venv\Scripts\pip install -r requirements.txt
+```
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Buka `.env`, isi `GEMINI_API_KEY` (hanya untuk asisten AI; prediksi dan alarm berjalan tanpa key).
+
+```powershell
+.\.venv\Scripts\streamlit run dashboard.py
+```
+
+Tanpa alat, aktifkan **Mode simulasi** di sidebar. Dashboard memutar ulang CSV di `data/`.
+
+## Memasang alat
+
+| Komponen | Pin ESP32 |
+|---|---|
+| MPU6050 dan LCD 16x2 I2C | SDA 21, SCL 22 |
+| DHT11 | 14 |
+| Tombol | 13 ke GND |
+| Buzzer aktif | 33 |
+| LED hijau / merah (resistor 220 ohm) | 16 / 4 |
+
+Sensor memakai 3V3, LCD memakai VIN (5 V), ESP32 diberi daya lewat USB. Motor tersambung **langsung** ke baterai 2x18650 lewat sakelar, jadi ESP32 tidak bisa mematikannya.
+
+1. Buka `firmware/SeismoPulse/SeismoPulse.ino` di Arduino IDE (core ESP32 4.0.0).
+2. Pasang library PubSubClient, ArduinoJson v7, DHT sensor library (Adafruit), dan LiquidCrystal I2C.
+3. Isi `WIFI_SSID` dan `WIFI_PASS`, lalu upload. Jangan commit nilai aslinya.
+4. Serial monitor memakai 115200 baud.
+
+## Cara operasi
+
+1. Nyalakan ESP32, jalankan dashboard, lalu nyalakan motor. Motor yang diam diprediksi MAINTENANCE karena kondisi itu tidak ada di data latih.
+2. Saat MAINTENANCE: matikan sakelar baterai dan periksa bilah.
+3. Tekan tombol sebentar (atau **ACK** di dashboard) untuk membisukan buzzer.
+4. Tahan tombol 2 detik (atau **RESTART** di dashboard) untuk membuka kunci, lalu nyalakan motor dalam 10 detik.
+
+## Data dan model
+
+Merekam ulang dataset (tutup dashboard dulu):
+
+```powershell
+.\.venv\Scripts\python logger_koleksi.py
+```
+
+Training ulang: jalankan `notebooks/SeismoPulse_v6_AI.ipynb` di Google Colab dan unggah ke-18 file `data/koleksi_*.csv`. Salin `outputs/model.joblib` ke `ml/model.joblib`.
+
+Dataset: 18 sesi, 540 baris mentah, 486 setelah cleaning, direkam 14 Desember 2026. Sesi H06, W06, dan M06 dipakai sebagai data uji.
+
+| Random Forest | Akurasi | Macro F1 |
+|---|---|---|
+| Cross-validation (15 sesi) | 0,941 | 0,940 (simpangan 0,102) |
+| Data uji (81 baris) | 1,000 | 1,000 |
+
+Data uji hanya satu sesi per kelas dan direkam di hari yang sama, jadi angka 1,000 belum menunjukkan performa di kondisi lain.
+
+## Isi repo
 
 | Path | Isi |
 |---|---|
-| `firmware/SeismoPulse/SeismoPulse.ino` | Firmware ESP32 yang di-upload saat pengambilan data (MPU6050, DHT11, LCD I2C, LED, buzzer, tombol, MQTT). Motor tersambung langsung ke baterai. |
-| `logger_koleksi.py` | Merekam telemetry MQTT menjadi `data/koleksi_<sesi>.csv` berlabel. |
-| `data/koleksi_H01.csv` ... `koleksi_M06.csv` | Dataset asli: 18 sesi (6 HEALTHY, 6 WATCH, 6 MAINTENANCE), 540 baris, direkam 14 Desember 2026. |
-| `notebooks/SeismoPulse_v6_AI.ipynb` | Cleaning, training (Decision Tree dan Random Forest), evaluasi, dan ekspor model. |
-| `ml/model.joblib` | Model Random Forest yang dipakai dashboard. |
-| `ml/results/` | Keluaran notebook: confusion matrix, feature importance, boxplot fitur, perbandingan model, ringkasan outlier, distribusi data. |
-| `dashboard.py` | Dashboard Streamlit: inference, kirim status ke ESP32, grafik, asisten AI Gemini. |
-
-## Firmware ESP32
-
-1. Buka `firmware/SeismoPulse/SeismoPulse.ino` di Arduino IDE (core ESP32 4.0.0).
-2. Pasang library PubSubClient, ArduinoJson v7, DHT sensor library (Adafruit), dan LiquidCrystal_I2C.
-3. Isi `WIFI_SSID` dan `WIFI_PASS` sebelum upload. Jangan commit nilai aslinya.
-4. Serial monitor 115200. Ketik `S <session_id>` untuk mengganti ID sesi.
-
-## Merekam dataset
-
-```powershell
-.\.venv\Scripts\python.exe logger_koleksi.py
-```
-
-## Training ulang model
-
-Jalankan `notebooks/SeismoPulse_v6_AI.ipynb` (Google Colab atau lokal) dengan 18 file `koleksi_*.csv` di folder kerja notebook. Hasil disimpan di `outputs/`. Salin `outputs/model.joblib` ke `ml/model.joblib`.
+| `dashboard.py` | Inference, dashboard Streamlit, asisten AI |
+| `logger_koleksi.py` | Perekam dataset dari MQTT |
+| `firmware/` | Program ESP32 |
+| `data/` | Dataset per sesi |
+| `notebooks/` | Cleaning, training, evaluasi |
+| `ml/` | Model dan hasil evaluasi |
 
 ## Keamanan
 
-API key Gemini dan password WiFi tidak disimpan di repositori. Isi lewat `.env` atau `.streamlit/secrets.toml` di laptop masing-masing. Broker MQTT yang dipakai adalah broker publik tanpa login.
+MQTT memakai broker publik `broker.hivemq.com` tanpa login, sehingga siapa pun yang tahu nama topik bisa membaca data dan mengirim perintah. Matikan alat jika tidak dipakai. API key dan password WiFi tidak boleh di-commit.
