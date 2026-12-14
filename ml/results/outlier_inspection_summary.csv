@@ -1,0 +1,13 @@
+feature,HEALTHY,MAINTENANCE,WATCH
+rms_x,8,11,26
+p2p_x,5,11,28
+kurt_x,10,5,29
+crest_x,5,1,13
+rms_y,30,16,30
+p2p_y,10,9,34
+kurt_y,7,10,9
+crest_y,0,3,0
+rms_z,9,26,29
+p2p_z,7,25,28
+kurt_z,2,18,2
+crest_z,3,14,4
