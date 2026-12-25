@@ -1,4 +1,5 @@
 ﻿.env
+firmware/**/secrets.h
 .venv/
 __pycache__/
 *.pyc
